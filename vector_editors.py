@@ -284,6 +284,10 @@ class VectorEditors:
             pass
 
 
+# ------------------------------------------------------------------------------------------------------------
+# 槽函数
+# ------------------------------------------------------------------------------------------------------------
+
     # ------------------------------------------------------
     # 选择线
     # ------------------------------------------------------
@@ -291,22 +295,22 @@ class VectorEditors:
         layer = self.iface.activeLayer()
         if not isinstance(layer, QgsVectorLayer):
             QMessageBox.warning(self.iface.mainWindow(),
-                                self.tr("Select Line"),
-                                self.tr("Please activate a line vector layer first."))
+                                self.tr("选择线"),
+                                self.tr("请先激活一个线图层"))
             return
 
         if QgsWkbTypes.geometryType(layer.wkbType()) != QgsWkbTypes.LineGeometry:
             QMessageBox.warning(self.iface.mainWindow(),
-                                self.tr("Select Line"),
-                                self.tr("Active layer is not a line layer."))
+                                self.tr("选择线"),
+                                self.tr("激活的图层不是线图层"))
             return
 
         # 确保图层处于编辑状态（这样后面 updateFeature 才能生效）
         if not layer.isEditable():
             if not layer.startEditing():
                 QMessageBox.warning(self.iface.mainWindow(),
-                                    self.tr("Select Line"),
-                                    self.tr("Layer is not editable or failed to start editing."))
+                                    self.tr("选择线"),
+                                    self.tr("图层不可编辑"))
                 return
 
         self.selected_line_layer = layer
@@ -314,8 +318,8 @@ class VectorEditors:
         self.selected_vertex = None
 
         QMessageBox.information(self.iface.mainWindow(),
-                                self.tr("Select Line"),
-                                self.tr("Please click a line feature on the map."))
+                                self.tr("选择线"),
+                                self.tr("请在活动图层中选择一个线要素"))
 
         # 启用选线工具
         self.line_select_tool = LineSelectTool(self.canvas, layer)
@@ -331,18 +335,18 @@ class VectorEditors:
             self.line_select_tool = None
 
         QMessageBox.information(self.iface.mainWindow(),
-                                self.tr("Line Selected"),
-                                self.tr("Line feature {} selected.").format(fid))
+                                self.tr("选择线"),
+                                self.tr("选中的线要素ID为{}").format(fid))
 
 
     # ------------------------------------------------------
-    # 选择顶点
+    # 选择节点
     # ------------------------------------------------------
     def on_select_vertex_clicked(self):
         if not self.selected_line_layer or self.selected_feature_id is None:
             QMessageBox.warning(self.iface.mainWindow(),
-                                self.tr("Select Vertex"),
-                                self.tr("Please select a line first."))
+                                self.tr("选择节点"),
+                                self.tr("请先选择线要素"))
             return
 
         # ===== 关键：清理之前一次选点工具和它的高亮 / 顶点图层 =====
@@ -373,8 +377,8 @@ class VectorEditors:
 
         # ===== 正式进入新的选点流程 =====
         QMessageBox.information(self.iface.mainWindow(),
-                                self.tr("Select Vertex"),
-                                self.tr("Please click a vertex on the selected line."))
+                                self.tr("选择节点"),
+                                self.tr("请在选择的线要素上选择一个节点"))
 
         self.vertex_select_tool = VertexSelectTool(
             self.canvas,
@@ -397,24 +401,24 @@ class VectorEditors:
             self.canvas.unsetMapTool(self.vertex_select_tool)
 
         QMessageBox.information(self.iface.mainWindow(),
-                                self.tr("Select Vertex"),
-                                self.tr("Vertex selected successfully."))
+                                self.tr("选择节点"),
+                                self.tr("节点选择成功"))
 
 
     # ------------------------------------------------------
-    # 进入“移动顶点”模式：创建 LineVertexMoveTool
+    # 移动节点
     # ------------------------------------------------------
     def on_move_vertex_clicked(self):
         if not self.selected_line_layer or self.selected_feature_id is None:
             QMessageBox.warning(self.iface.mainWindow(),
-                                self.tr("Move Vertex"),
-                                self.tr("Please select a line first."))
+                                self.tr("移动节点"),
+                                self.tr("请先选择线要素"))
             return
 
         if self.selected_vertex is None:
             QMessageBox.warning(self.iface.mainWindow(),
-                                self.tr("Move Vertex"),
-                                self.tr("Please select a vertex first."))
+                                self.tr("移动节点"),
+                                self.tr("请先在线要素上选择一个节点"))
             return
 
         # ===== 关键：清理旧的移动工具及其 RubberBand =====
@@ -452,7 +456,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "删除顶点",
-                "请先选择一条线（使用‘选择线’按钮）。"
+                "请先选择线要素"
             )
             return
 
@@ -460,7 +464,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "删除顶点",
-                "请先选择一个顶点（使用‘选择顶点’按钮）。"
+                "请先在线要素上选择一个节点"
             )
             return
 
@@ -484,7 +488,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "删除顶点",
-                "目标要素无效，无法删除顶点。"
+                "目标要素无效，无法删除顶点"
             )
             return
 
@@ -493,7 +497,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "删除顶点",
-                "要素几何为空，无法删除顶点。"
+                "要素几何为空，无法删除顶点"
             )
             return
 
@@ -511,7 +515,7 @@ class VectorEditors:
                             QMessageBox.warning(
                                 self.iface.mainWindow(),
                                 "删除顶点",
-                                "该线段只剩两个顶点，不能再删除。"
+                                "该线要素仅有两个顶点，无法删除"
                             )
                             return
                         del line[pi]
@@ -525,7 +529,7 @@ class VectorEditors:
                 QMessageBox.warning(
                     self.iface.mainWindow(),
                     "删除顶点",
-                    "未在该线的顶点中找到选中的点，删除失败。"
+                    "未在该线的顶点中找到选中的点，删除失败"
                 )
                 return
 
@@ -539,7 +543,7 @@ class VectorEditors:
                         QMessageBox.warning(
                             self.iface.mainWindow(),
                             "删除顶点",
-                            "该线仅有两个顶点，不能再删除。"
+                            "该线要素仅有两个顶点，无法删除"
                         )
                         return
                     del line[pi]
@@ -550,7 +554,7 @@ class VectorEditors:
                 QMessageBox.warning(
                     self.iface.mainWindow(),
                     "删除顶点",
-                    "未在该线的顶点中找到选中的点，删除失败。"
+                    "未在该线的顶点中找到选中的点，删除失败"
                 )
                 return
 
@@ -561,7 +565,7 @@ class VectorEditors:
             QMessageBox.information(
                 self.iface.mainWindow(),
                 "删除顶点",
-                "几何没有发生有效变化，不执行删除。"
+                "几何无有效变化，不执行删除。"
             )
             return
 
@@ -611,7 +615,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "相交线剪断",
-                "当前画布中没有线图层，无法进行剪断。"
+                "请先激活线图层，否则无法进行剪断"
             )
             return
 
@@ -628,7 +632,7 @@ class VectorEditors:
         QMessageBox.information(
             self.iface.mainWindow(),
             "相交线剪断",
-            "请在地图上依次点击两条要剪断的线要素（可以来自不同线图层）。"
+            "请依次点击两条要剪断的线要素（可以来自不同图层）"
         )
 
         self.split_line_tool = MultiLayerLinePairSelectTool(self.canvas)
@@ -742,14 +746,14 @@ class VectorEditors:
                 QMessageBox.warning(
                     self.iface.mainWindow(),
                     "相交线剪断",
-                    "所选要素所在图层不是矢量线图层。"
+                    "所选要素所在图层不是矢量线图层"
                 )
                 return
             if QgsWkbTypes.geometryType(lyr.wkbType()) != QgsWkbTypes.LineGeometry:
                 QMessageBox.warning(
                     self.iface.mainWindow(),
                     "相交线剪断",
-                    "所选图层不是线图层。"
+                    "所选图层不是线图层"
                 )
                 return
 
@@ -759,7 +763,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "相交线剪断",
-                "所选要素无效。"
+                "所选要素无效"
             )
             return
 
@@ -769,7 +773,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "相交线剪断",
-                "所选要素几何为空。"
+                "所选要素几何为空"
             )
             return
 
@@ -781,7 +785,7 @@ class VectorEditors:
             QMessageBox.information(
                 self.iface.mainWindow(),
                 "相交线剪断",
-                "选择的要素无交点，请重新选择。"
+                "选择的要素无交点，请重新选择"
             )
             return
 
@@ -820,7 +824,7 @@ class VectorEditors:
             QMessageBox.information(
                 self.iface.mainWindow(),
                 "相交线剪断",
-                "没有可用于剪断的交点。"
+                "没有可用于剪断的交点"
             )
             return
 
@@ -831,7 +835,7 @@ class VectorEditors:
                     QMessageBox.warning(
                         self.iface.mainWindow(),
                         "相交线剪断",
-                        f"图层 {lyr.name()} 无法进入编辑状态。"
+                        f"图层 {lyr.name()} 无法进入编辑状态"
                     )
                     return
 
@@ -885,7 +889,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "线节点平差",
-                "请先激活一个线图层。"
+                "请先激活一个线图层"
             )
             return
 
@@ -893,7 +897,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "线节点平差",
-                "当前图层不是线图层。"
+                "激活的图层不是线图层"
             )
             return
 
@@ -902,7 +906,7 @@ class VectorEditors:
                 QMessageBox.warning(
                     self.iface.mainWindow(),
                     "线节点平差",
-                    "图层不可编辑或无法进入编辑状态。"
+                    "图层不可编辑或无法进入编辑状态"
                 )
                 return
 
@@ -921,7 +925,7 @@ class VectorEditors:
         QMessageBox.information(
             self.iface.mainWindow(),
             "线节点平差",
-            "请框选需要进行节点平差的节点，然后松开鼠标左键。"
+            "请框选需要进行节点平差的节点，然后松开鼠标左键"
         )
 
         self.adjust_select_tool = LineAdjustSelectTool(self.canvas, layer)
@@ -955,7 +959,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "线节点平差",
-                "仅支持对两个节点进行平差，请重新选择。"
+                "仅支持对两个节点进行平差，请重新选择"
             )
             return
 
@@ -966,7 +970,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "线节点平差",
-                "仅能对同一线要素进行平差，使得线段闭合，请重新选择。"
+                "仅能对同一线要素进行平差，使得线段闭合，请重新选择"
             )
             return
 
@@ -976,7 +980,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "线节点平差",
-                "目标要素无效，无法进行平差操作。"
+                "目标要素无效，无法进行平差操作"
             )
             return
 
@@ -985,7 +989,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "线节点平差",
-                "要素几何为空，无法进行平差操作。"
+                "要素几何为空，无法进行平差操作"
             )
             return
 
@@ -996,7 +1000,7 @@ class VectorEditors:
                 QMessageBox.warning(
                     self.iface.mainWindow(),
                     "线节点平差",
-                    "线要素顶点信息不完整，无法进行平差操作。"
+                    "线要素顶点信息不完整，无法进行平差操作"
                 )
                 return
             start_pt = QgsPointXY(parts[0][0])
@@ -1007,7 +1011,7 @@ class VectorEditors:
                 QMessageBox.warning(
                     self.iface.mainWindow(),
                     "线节点平差",
-                    "线要素顶点过少，无法进行平差操作。"
+                    "线要素顶点过少，无法进行平差操作"
                 )
                 return
             start_pt = QgsPointXY(line[0])
@@ -1030,7 +1034,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "线节点平差",
-                "仅能对同一线要素上的起点和终点进行平差，使得线段闭合，请重新选择。"
+                "仅能对同一线要素上的起点和终点进行平差，使得线段闭合，请重新选择"
             )
             return
 
@@ -1123,7 +1127,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "格式刷",
-                "当前画布中没有线图层，无法使用格式刷。"
+                "请先激活一个线图层"
             )
             return
 
@@ -1145,7 +1149,7 @@ class VectorEditors:
         QMessageBox.information(
             self.iface.mainWindow(),
             "格式刷",
-            "请选择提供样式的线要素（在地图上点击目标线）。"
+            "请选择提供样式的线要素"
         )
 
         self.format_select_tool = FormatLineSelectTool(self.canvas)
@@ -1207,7 +1211,7 @@ class VectorEditors:
             QMessageBox.information(
                 self.iface.mainWindow(),
                 "格式刷",
-                "请选择应用样式的线要素（可以在同一图层或其他线图层中点击目标线）。"
+                "请选择应用样式的线要素（可以在同一图层或其他线图层中选择）"
             )
 
             self.format_stage = "target"
@@ -1264,7 +1268,7 @@ class VectorEditors:
                         QMessageBox.warning(
                             self.iface.mainWindow(),
                             "格式刷",
-                            "目标图层不可编辑或无法进入编辑状态，无法应用格式。"
+                            "目标图层不可编辑或无法进入编辑状态，无法应用格式"
                         )
                         return
 
@@ -1293,8 +1297,8 @@ class VectorEditors:
 
                 QMessageBox.information(
                     self.iface.mainWindow(),
-                    "格式刷",
-                    "已将该图层中源要素的样式（属性）应用到目标要素，可使用撤销/重做恢复。"
+                    "格式刷 - 同一图层格式刷",
+                    "已将该图层中源要素的样式应用到目标要素"
                 )
 
             else:
@@ -1309,8 +1313,8 @@ class VectorEditors:
 
                 QMessageBox.information(
                     self.iface.mainWindow(),
-                    "格式刷",
-                    "已将源图层的样式应用到目标图层（作用于整个图层），可使用撤销/重做恢复。"
+                    "格式刷 - 不同图层格式刷",
+                    "已将源图层的样式应用到目标图层"
                 )
 
             # 完成后退出格式刷模式
@@ -1326,7 +1330,7 @@ class VectorEditors:
 
 
     # ------------------------------------------------------
-    # 分割区
+    # 分割区/区中挖洞
     # ------------------------------------------------------
     # 选择区 #
     def on_select_polygon_clicked(self):
@@ -1350,8 +1354,8 @@ class VectorEditors:
 
         QMessageBox.information(
             self.iface.mainWindow(),
-            "分割区",
-            "请在地图上点击需要分割的面要素。"
+            "选择区",
+            "请在地图上点击需要分割/挖洞的面要素"
         )
 
         self.polygon_select_tool = PolygonSelectTool(self.canvas)
@@ -1374,8 +1378,8 @@ class VectorEditors:
         if QgsWkbTypes.geometryType(layer.wkbType()) != QgsWkbTypes.PolygonGeometry:
             QMessageBox.warning(
                 self.iface.mainWindow(),
-                "分割区",
-                "所选图层不是面图层。"
+                "选择区",
+                "所选要素不是面要素"
             )
             return
 
@@ -1384,8 +1388,8 @@ class VectorEditors:
 
         QMessageBox.information(
             self.iface.mainWindow(),
-            "分割区",
-            "区选择已完成。"
+            "选择区",
+            "区选择已完成"
         )
 
     # 绘制分割线 #
@@ -1396,8 +1400,8 @@ class VectorEditors:
         if not self.polygon_split_layer or not self.polygon_split_feature_ids:
             QMessageBox.warning(
                 self.iface.mainWindow(),
-                "分割区",
-                "请先使用“选择区”选择要分割的面要素。"
+                "绘制分割线",
+                "请先选择要分割的面要素"
             )
             return
 
@@ -1413,8 +1417,8 @@ class VectorEditors:
 
         QMessageBox.information(
             self.iface.mainWindow(),
-            "分割区",
-            "请在地图上点击绘制分割线（左键依次添加折线节点），绘制完成后点击“分割线绘制完成”按钮。"
+            "绘制分割线",
+            "请绘制分割线（左键添加折线节点、右键结束绘制），绘制完成后点击“分割线绘制完成”按钮"
         )
 
         self.polygon_split_line_tool = PolygonSplitLineTool(self.canvas)
@@ -1428,8 +1432,8 @@ class VectorEditors:
         if self.polygon_split_line_tool is None:
             QMessageBox.warning(
                 self.iface.mainWindow(),
-                "分割区",
-                "当前没有正在绘制的分割线，请先点击“绘制分割线”。"
+                "分割线绘制完成",
+                "不存在绘制完成的分割线，请先绘制分割线"
             )
             return
 
@@ -1437,8 +1441,8 @@ class VectorEditors:
         if not pts or len(pts) < 2:
             QMessageBox.warning(
                 self.iface.mainWindow(),
-                "分割区",
-                "分割线至少需要两个点，请继续绘制。"
+                "分割线绘制完成",
+                "分割线至少需要两个点，请重新绘制"
             )
             return
 
@@ -1453,10 +1457,12 @@ class VectorEditors:
         QMessageBox.information(
             self.iface.mainWindow(),
             "分割区",
-            "分割线绘制完成（已固定），现在可以点击“分割区”执行分割。"
+            "分割线绘制完成，可以点击“分割区”执行分割操作"
         )
 
-    # 分割区 #
+    # ------------------------------------------------------
+    # 分割区
+    # ------------------------------------------------------
     def on_split_polygon_clicked(self):
         """
         步骤 3：执行分割区操作（命令模式，支持 undo/redo）。
@@ -1469,7 +1475,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "分割区",
-                "尚未选择要分割的面要素，请先使用“选择区”。"
+                "尚未选择要分割的面要素，请先选择"
             )
             return
 
@@ -1477,7 +1483,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "分割区",
-                "当前选择的图层不是面图层。"
+                "当前选择的图层不是面图层"
             )
             return
 
@@ -1485,7 +1491,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "分割区",
-                "尚未绘制有效的分割线，请先绘制分割线并点击“分割线绘制完成”。"
+                "分割线无效，请重新绘制分割线"
             )
             return
 
@@ -1495,16 +1501,16 @@ class VectorEditors:
                 QMessageBox.warning(
                     self.iface.mainWindow(),
                     "分割区",
-                    "图层不可编辑或无法进入编辑状态，无法进行分割。"
+                    "图层不可编辑或无法进入编辑状态，无法进行分割"
                 )
                 return
 
-        # 仅支持单个区（如果你想支持多个区，可以自行扩展）
+        # 仅支持单个区
         if len(fids) > 1:
             QMessageBox.information(
                 self.iface.mainWindow(),
                 "分割区",
-                "当前仅支持对一个面要素进行分割，将只对第一个选中的要素进行处理。"
+                "仅支持对一个面要素进行分割"
             )
             fids = [fids[0]]
 
@@ -1539,7 +1545,7 @@ class VectorEditors:
         QMessageBox.information(
             self.iface.mainWindow(),
             "分割区",
-            "分割操作已完成，可使用撤销/重做恢复。"
+            "分割操作已完成"
         )
 
 
@@ -1558,7 +1564,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "区中挖洞",
-                "请先使用“选择区”选择一个面要素。"
+                "请先选择一个面要素"
             )
             return
 
@@ -1566,7 +1572,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "区中挖洞",
-                "当前选择的图层不是面图层。"
+                "当前图层不是面图层"
             )
             return
 
@@ -1609,9 +1615,9 @@ class VectorEditors:
         QMessageBox.information(
             self.iface.mainWindow(),
             "区中挖洞",
-            f"已选择绘制{tip}，请在地图上绘制多边形。\n"
-            f"- 矩形/圆形：左键按下 → 移动 → 左键松开结束。\n"
-            f"- 任意多边形：左键依次添加顶点，右键结束绘制。"
+            f"将绘制{tip}，请在地图上进行绘制\n"
+            f"- 矩形/圆形：左键按下 → 移动 → 左键松开结束\n"
+            f"- 任意多边形：左键依次添加顶点，右键结束绘制"
         )
 
         self.polygon_hole_points = None
@@ -1627,7 +1633,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "区中挖洞",
-                "当前没有正在绘制的多边形，请先点击“绘制多边形”。"
+                "多边形无效，请重新绘制多边形"
             )
             return
 
@@ -1636,7 +1642,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "区中挖洞",
-                "多边形至少需要 3 个点，请继续绘制。"
+                "多边形至少需要 3 个点，请重新绘制"
             )
             return
 
@@ -1651,7 +1657,7 @@ class VectorEditors:
         QMessageBox.information(
             self.iface.mainWindow(),
             "区中挖洞",
-            "多边形绘制完成，现在可以点击“区中挖洞”执行挖洞操作。"
+            "多边形绘制完成"
         )
 
     def on_dig_hole_clicked(self):
@@ -1672,7 +1678,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "区中挖洞",
-                "尚未选择要挖洞的面要素，请先使用“选择区”。"
+                "尚未选择要挖洞的面要素，请先选择"
             )
             return
 
@@ -1680,7 +1686,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "区中挖洞",
-                "当前选择的图层不是面图层。"
+                "当前图层不是面图层"
             )
             return
 
@@ -1688,7 +1694,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "区中挖洞",
-                "尚未绘制有效的多边形，请先绘制多边形并点击“多边形绘制完成”。"
+                "多边形无效，请重新绘制多边形"
             )
             return
 
@@ -1699,7 +1705,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "区中挖洞",
-                "目标面要素无效，无法进行挖洞操作。"
+                "目标面要素无效，无法进行挖洞操作"
             )
             return
 
@@ -1708,7 +1714,7 @@ class VectorEditors:
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "区中挖洞",
-                "目标要素几何为空，无法进行挖洞操作。"
+                "目标要素几何为空，无法进行挖洞操作"
             )
             return
 
@@ -1719,24 +1725,12 @@ class VectorEditors:
 
         hole_geom = QgsGeometry.fromPolygonXY([ring])
 
-        # 也可以在这里检查洞是否完全位于面内部，如果想严格控制的话：
-        # if not before_geom.contains(hole_geom):
-        #     reply = QMessageBox.question(
-        #         self.iface.mainWindow(),
-        #         "区中挖洞",
-        #         "绘制的多边形不完全位于当前面要素内部，挖洞结果可能不符合预期，是否继续？",
-        #         QMessageBox.Yes | QMessageBox.No,
-        #         QMessageBox.No
-        #     )
-        #     if reply != QMessageBox.Yes:
-        #         return
-
         after_geom = before_geom.difference(hole_geom)
         if after_geom.isEmpty():
             QMessageBox.warning(
                 self.iface.mainWindow(),
                 "区中挖洞",
-                "执行挖洞后几何为空，可能是多边形完全覆盖了原面。操作已取消。"
+                "执行挖洞后几何为空，可能是多边形完全覆盖了原面，操作已取消"
             )
             return
 
@@ -1746,7 +1740,7 @@ class VectorEditors:
                 QMessageBox.warning(
                     self.iface.mainWindow(),
                     "区中挖洞",
-                    "图层不可编辑或无法进入编辑状态，无法进行挖洞。"
+                    "图层不可编辑或无法进入编辑状态，无法进行挖洞"
                 )
                 return
 
@@ -1764,17 +1758,13 @@ class VectorEditors:
         # 挖洞完成后，可以清空洞多边形的 RubberBand
         if self.polygon_hole_tool is not None:
             self.polygon_hole_tool.reset()
-            # 如果希望彻底丢掉工具实例可以：
-            # if self.canvas.mapTool() is self.polygon_hole_tool:
-            #     self.canvas.unsetMapTool(self.polygon_hole_tool)
-            # self.polygon_hole_tool = None
 
         self.polygon_hole_points = None
 
         QMessageBox.information(
             self.iface.mainWindow(),
             "区中挖洞",
-            "挖洞操作已完成，可使用撤销/重做恢复。"
+            "挖洞操作已完成"
         )
 
 
@@ -1841,7 +1831,7 @@ class VectorEditors:
             QMessageBox.information(
                 self.iface.mainWindow(),
                 "编辑完成",
-                "所有正在编辑的图层已提交，属性表将显示最新要素。"
+                "所有正在编辑的图层已提交。"
             )
 
         # 最后刷新一下地图
@@ -1857,7 +1847,7 @@ class VectorEditors:
             QMessageBox.information(
                 self.iface.mainWindow(),
                 self.tr("Undo"),
-                self.tr("当前没有可撤销的操作。")
+                self.tr("当前没有可撤销的操作")
         )
 
 
@@ -1868,5 +1858,5 @@ class VectorEditors:
             QMessageBox.information(
                 self.iface.mainWindow(),
                 self.tr("Redo"),
-                self.tr("当前没有可重做的操作。")
+                self.tr("当前没有可重做的操作")
             )
