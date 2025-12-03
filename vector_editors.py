@@ -29,7 +29,7 @@ from qgis.gui import QgsMapCanvas
 
 # Import the code for the dialog
 # Initialize Qt resources from file resources.py
-from resources import *
+from .resources import *
 from .vector_editors_dialog import VectorEditorsDialog
 from .commands import (
     DeleteVertexCommand,
