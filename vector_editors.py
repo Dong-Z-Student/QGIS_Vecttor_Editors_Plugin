@@ -28,7 +28,6 @@ from qgis.core import QgsVectorLayer, QgsWkbTypes, QgsGeometry, QgsPointXY, Qgis
 from qgis.gui import QgsMapCanvas
 
 # Initialize Qt resources from file resources.py
-from resources import *
 # Import the code for the dialog
 #from .line_select_tool import LineSelectTool
 #from .vertex_select_tool import VertexSelectTool
@@ -50,8 +49,6 @@ from resources import *
 #from .polygon_hole_draw_tool import PolygonHoleDrawTool
 from .vector_editors_dialog import VectorEditorsDialog
 from .commands import (
-    GeometryEditCommand,
-    MoveVertexCommand,
     DeleteVertexCommand,
     AdjustLineCommand,
     SplitLinesCommand,
@@ -63,7 +60,6 @@ from .commands import (
 from .custom_map_tools import (
     FormatLineSelectTool,
     LineAdjustSelectTool,
-    LinePairSelectTool,
     LineSelectTool,
     LineVertexMoveTool,
     MultiLayerLinePairSelectTool,
