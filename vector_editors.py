@@ -49,7 +49,7 @@ from polygon_split_line_tool import PolygonSplitLineTool
 #from .dig_polygon_command import DigPolygonCommand
 from polygon_hole_draw_tool import PolygonHoleDrawTool
 from vector_editors_dialog import VectorEditorsDialog
-from command import (
+from commands import (
     GeometryEditCommand,
     MoveVertexCommand,
     DeleteVertexCommand,
