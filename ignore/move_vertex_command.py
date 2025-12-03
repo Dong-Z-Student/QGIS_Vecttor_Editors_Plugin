@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from .geometry_edit_command import GeometryEditCommand
+from ignore.geometry_edit_command import GeometryEditCommand
 
 
 class MoveVertexCommand(GeometryEditCommand):

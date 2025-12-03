@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
 from qgis.PyQt.QtCore import Qt, pyqtSignal
-from qgis.PyQt.QtWidgets import QUndoStack
 from qgis.core import (
     QgsVectorLayer,
     QgsFeature,
@@ -13,7 +12,7 @@ from qgis.core import (
 from qgis.gui import QgsMapTool, QgsRubberBand
 from qgis.core import Qgis
 
-from .move_vertex_command import MoveVertexCommand
+from ignore.move_vertex_command import MoveVertexCommand
 
 
 class LineVertexMoveTool(QgsMapTool):

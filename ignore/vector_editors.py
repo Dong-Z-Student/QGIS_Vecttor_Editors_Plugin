@@ -28,28 +28,28 @@ from qgis.core import QgsVectorLayer, QgsWkbTypes, QgsGeometry, QgsPointXY, Qgis
 from qgis.gui import QgsMapCanvas
 
 # Initialize Qt resources from file resources.py
-from .resources import *
+from resources import *
 # Import the code for the dialog
-from .line_select_tool import LineSelectTool
-from .vertex_select_tool import VertexSelectTool
-from .line_vertex_move_tool import LineVertexMoveTool
+from line_select_tool import LineSelectTool
+from vertex_select_tool import VertexSelectTool
+from line_vertex_move_tool import LineVertexMoveTool
 #from .move_vertex_command import MoveVertexCommand
 #from .delete_vertex_command import DeleteVertexCommand
-from .line_pair_select_tool import LinePairSelectTool
-from .multi_line_pair_select_tool import MultiLayerLinePairSelectTool
+from line_pair_select_tool import LinePairSelectTool
+from multi_line_pair_select_tool import MultiLayerLinePairSelectTool
 # .split_line_command import SplitLinesCommand
 #from .adjust_line_command import AdjustLineCommand
-from .line_adjust_select_tool import LineAdjustSelectTool
+from line_adjust_select_tool import LineAdjustSelectTool
 #from .format_line_command import FormatLineCommand
 #from .format_layer_style_command import FormatLayerStyleCommand
-from .format_line_select_tool import FormatLineSelectTool
+from format_line_select_tool import FormatLineSelectTool
 #from .split_polygon_command import SplitPolygonCommand
-from .polygon_select_tool import PolygonSelectTool
-from .polygon_split_line_tool import PolygonSplitLineTool
+from polygon_select_tool import PolygonSelectTool
+from polygon_split_line_tool import PolygonSplitLineTool
 #from .dig_polygon_command import DigPolygonCommand
-from .polygon_hole_draw_tool import PolygonHoleDrawTool
-from .vector_editors_dialog import VectorEditorsDialog
-from .command import (
+from polygon_hole_draw_tool import PolygonHoleDrawTool
+from vector_editors_dialog import VectorEditorsDialog
+from command import (
     GeometryEditCommand,
     MoveVertexCommand,
     DeleteVertexCommand,
