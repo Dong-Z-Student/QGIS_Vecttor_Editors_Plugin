@@ -21,7 +21,7 @@
  *                                                                         *
  ***************************************************************************/
 """
-from qgis.PyQt.QtCore import Qt, QSettings, QTranslator, QCoreApplication
+from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QUndoStack, QMessageBox, QDockWidget
 from qgis.core import QgsVectorLayer, QgsWkbTypes, QgsGeometry, QgsPointXY, Qgis
@@ -226,22 +226,11 @@ class VectorEditors:
 
     def unload(self):
         """Removes the plugin menu item and icon from QGIS GUI."""
-        """        for action in self.actions:
+        for action in self.actions:
             self.iface.removePluginMenu(
                 self.tr(u'&Vector Editors'),
                 action)
-            self.iface.removeToolBarIcon(action)"""
-        for action in self.actions:
-                self.iface.removePluginMenu(
-                    self.tr(u'&Vector Editors'),
-                    action)
-                self.iface.removeToolBarIcon(action)
-
-        # 如果我们创建了 dock，在卸载插件时把它从 QGIS 里移除
-        if getattr(self, "dock", None) is not None:
-            self.iface.removeDockWidget(self.dock)
-            self.dock = None
-            self.dlg = None
+            self.iface.removeToolBarIcon(action)
 
 
     def run(self):
@@ -253,23 +242,7 @@ class VectorEditors:
             self.first_start = False
             #self.dlg = VectorEditorsDialog()
 
-            # 1. 创建对话框界面（作为 dock 内部的 widget）
-            #    把 QGIS 主窗口作为 parent，这样窗口管理比较自然
             self.dlg = VectorEditorsDialog(self.iface.mainWindow())
-
-            # 2. 创建 dock，并把 dlg 塞进去
-            self.dock = QDockWidget(self.tr("矢量编辑"), self.iface.mainWindow())
-            self.dock.setObjectName("VectorEditorsDock")
-            self.dock.setAllowedAreas(Qt.LeftDockWidgetArea | Qt.RightDockWidgetArea)
-            self.dock.setWidget(self.dlg)
-
-            # 3. 把 dock 加到 QGIS 的右侧停靠区
-            self.iface.addDockWidget(Qt.RightDockWidgetArea, self.dock)
-
-        # 不管是不是第一次，点击插件菜单/工具栏时，都只是让 dock 显示并置顶
-        if self.dock is not None:
-            self.dock.show()
-            self.dock.raise_()
 
             # 选择线
             self.dlg.choose_line.clicked.connect(self.on_select_line_clicked)
@@ -307,13 +280,15 @@ class VectorEditors:
 
         # show the dialog
         self.dlg.show()
-        # Run the dialog event loop
+        self.dlg.raise_()
+        self.dlg.activateWindow()
+        """# Run the dialog event loop
         result = self.dlg.exec_()
         # See if OK was pressed
         if result:
             # Do something useful here - delete the line containing pass and
             # substitute with your code.
-            pass
+            pass"""
 
 
 # ------------------------------------------------------------------------------------------------------------
