@@ -32,5 +32,5 @@ def classFactory(iface):  # pylint: disable=invalid-name
     :type iface: QgsInterface
     """
     #
-    from ignore.vector_editors import VectorEditors
+    from vector_editors import VectorEditors
     return VectorEditors(iface)
