@@ -15,7 +15,7 @@ from qgis.core import (
 )
 import math
 
-from commands import MoveVertexCommand
+from .commands import MoveVertexCommand
 
 
 # =============================================================================

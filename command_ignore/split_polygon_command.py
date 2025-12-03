@@ -7,7 +7,7 @@ from qgis.core import (
 )
 
 # 关键：继承你已有的几何编辑基类
-from command_ignore.geometry_edit_command import GeometryEditCommand
+from .geometry_edit_command import GeometryEditCommand
 
 
 class SplitPolygonCommand(GeometryEditCommand):

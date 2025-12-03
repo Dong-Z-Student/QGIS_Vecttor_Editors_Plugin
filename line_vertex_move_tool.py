@@ -12,7 +12,7 @@ from qgis.core import (
 from qgis.gui import QgsMapTool, QgsRubberBand
 from qgis.core import Qgis
 
-from command_ignore.move_vertex_command import MoveVertexCommand
+from .command_ignore.move_vertex_command import MoveVertexCommand
 
 
 class LineVertexMoveTool(QgsMapTool):
