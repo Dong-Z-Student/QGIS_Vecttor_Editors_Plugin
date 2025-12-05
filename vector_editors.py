@@ -1778,6 +1778,42 @@ class VectorEditors:
     # ------------------------------------------------------
     # 编辑完成
     # ------------------------------------------------------
+    def _clear_vertex_layer(self):
+        """
+        清除用于显示线顶点的内存点图层（self.vertex_layer），
+        并从画布图层列表中移除它。
+        """
+        if self.vertex_layer is None:
+            return
+
+        try:
+            layers = self.canvas.layers()
+            if self.vertex_layer in layers:
+                layers.remove(self.vertex_layer)
+                self.canvas.setLayers(layers)
+        except Exception as e:
+            print("[VectorEditors] _clear_vertex_layer 出错:", e)
+
+        self.vertex_layer = None
+
+    def _clear_selected_vertex_marker(self):
+        """
+        清除选中顶点相关的高亮（黄色/绿色 RubberBand、拖动中的红点）。
+        """
+        # 顶点选择工具的黄色/绿色高亮
+        if self.vertex_select_tool is not None:
+            try:
+                self.vertex_select_tool.clearHighlight()
+            except Exception as e:
+                print("[VectorEditors] vertex_select_tool.clearHighlight 出错:", e)
+
+        # 移动顶点工具里的红色 RubberBand（如果还在）
+        if self.move_vertex_tool is not None:
+            try:
+                self.move_vertex_tool.deactivate()  # 里头会调用 _clear_move_rubberband()
+            except Exception as e:
+                print("[VectorEditors] move_vertex_tool.deactivate 出错:", e)
+
     def on_finish_edit_clicked(self):
         """
         “编辑完成”按钮：
