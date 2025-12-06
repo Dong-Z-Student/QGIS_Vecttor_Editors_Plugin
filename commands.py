@@ -12,17 +12,6 @@ from qgis.core import (
 # 基类GeometryEditCommand：为部分派生类实现了undo/redo功能避免代码冗余，其余派生类与基类逻辑不同时自己重载即可
 # =============================================================================
 class GeometryEditCommand(QUndoCommand):
-    """
-    所有“修改几何并支持 undo/redo”的命令的基类。
-    负责通用的：
-      - before / after 几何保存
-      - updateFeature()
-      - 刷新顶点显示层（vertex_layer）
-      - 触发 canvas 重绘
-
-    子类可以直接用默认的 undo()/redo()，也可以在需要时重写。
-    """
-
     def __init__(
         self,
         canvas,
@@ -37,19 +26,15 @@ class GeometryEditCommand(QUndoCommand):
 
         self.canvas = canvas
         self.layer: QgsVectorLayer = layer     # 被编辑的目标图层
-        self.vertex_layer = vertex_layer       # 内存点图层，用于显示顶点（可为 None）
+        self.vertex_layer = vertex_layer       # 内存点图层，用于显示顶点
         self.feature_id = feature_id           # 要编辑的要素 ID
 
-        # 几何要拷贝一份，避免外部引用被修改
+        # 深拷贝，避免外部引用修改
         self.before = QgsGeometry(before_geometry) if before_geometry is not None else QgsGeometry()
         self.after = QgsGeometry(after_geometry) if after_geometry is not None else QgsGeometry()
 
-    # ---- 内部：刷新顶点显示图层 ----
+    # 刷新顶点显示图层
     def _update_vertex_layer(self):
-        """
-        默认行为：清空 vertex_layer，使用当前要素几何重新生成所有顶点。
-        如有特殊需求，子类可以重写这个函数。
-        """
         if not self.vertex_layer:
             return
 
@@ -82,7 +67,7 @@ class GeometryEditCommand(QUndoCommand):
         self.vertex_layer.triggerRepaint()
         self.canvas.refresh()
 
-    # ---- 默认 undo / redo ----
+    # 默认undo/redo
     def undo(self):
         feature = self.layer.getFeature(self.feature_id)
         if not feature.isValid():
@@ -116,12 +101,6 @@ class GeometryEditCommand(QUndoCommand):
 # 派生类MoveVertexCommand:实现线上移动点功能，无需重载undo/redo函数
 # =============================================================================
 class MoveVertexCommand(GeometryEditCommand):
-    """
-    线上移动一个顶点的命令。
-    行为与 GeometryEditCommand 完全一致，仅 text 不同。
-    如将来需要在 undo/redo 时做额外操作，可重写 undo()/redo()。
-    """
-
     def __init__(self, canvas, layer, vertex_layer,
                  feature_id, before_geometry, after_geometry,
                  text="Move vertex"):
@@ -134,12 +113,6 @@ class MoveVertexCommand(GeometryEditCommand):
 # 派生类DeleteVertexCommand:实现线上删除点功能，无需重载undo/redo函数
 # =============================================================================
 class DeleteVertexCommand(GeometryEditCommand):
-    """
-    删除线要素的一个顶点的命令。
-    行为与 GeometryEditCommand 相同，只是 text 不同。
-    如将来需要在 undo/redo 时做额外操作，可在此类中重写。
-    """
-
     def __init__(self, canvas, layer, vertex_layer,
                  feature_id, before_geometry, after_geometry,
                  text="Delete vertex"):
@@ -149,21 +122,9 @@ class DeleteVertexCommand(GeometryEditCommand):
 
 
 # =============================================================================
-# 派生类SplitLinesCommand:实现相交线剪断功能，需重载undo/redo函数
+# 派生类SplitLinesCommand:实现相交线剪断功能，需重载undo/redo函数，且继承自QUndoCommand
 # =============================================================================
 class SplitLinesCommand(QUndoCommand):
-    """
-    在一组交点处同时剪断一条或两条线要素的命令（支持多交点 + undo/redo）。
-
-    redo():
-      - 对 feature_ids 中的每条线，根据 split_points 逐点构造一小段“切割线”。
-      - 使用 splitGeometry 将线段拆分成多段。
-      - 第一段写回原要素，其余段作为新要素添加到同一图层。
-    undo():
-      - 删除本命令中新建的要素
-      - 恢复原始几何
-    """
-
     def __init__(self, canvas, layer: QgsVectorLayer,
                  fid1: int | None,
                  fid2: int | None,
@@ -174,7 +135,7 @@ class SplitLinesCommand(QUndoCommand):
         self.canvas = canvas
         self.layer = layer
 
-        # 支持 1 条或 2 条线
+        # 支持1条或2条线
         self.feature_ids = []
         if fid1 is not None:
             self.feature_ids.append(fid1)
@@ -193,31 +154,22 @@ class SplitLinesCommand(QUndoCommand):
             if f.isValid():
                 self.before_geometries[fid] = QgsGeometry(f.geometry())
 
-        # 剪断后的几何（用于写回原要素）
+        # 剪断后的几何
         self.after_geometries: dict[int, QgsGeometry] = {}
-
-        # 剪断后用于“新要素”的数据：[(geom, attrs), ...]
         self.new_feature_data: list[tuple[QgsGeometry, list]] = []
 
-        # 实际新建要素的 ID（用于 undo 删除）
+        # 新建要素的ID
         self.new_feature_ids: list[int] = []
 
         self._prepared = False
 
     def _prepare_split(self):
-        """
-        只在第一次 redo() 时计算剪断结果：
-        - 对每条线的几何，按所有剪断点依次用一小段垂直线进行 splitGeometry
-        - 得到若干段几何：
-            geoms[0] 写回原要素
-            geoms[1:] 作为新要素记录到 self.new_feature_data
-        """
         if self._prepared:
             return
 
-        # 构造切割线长度（跟随显示分辨率）
+        # 构造切割线长度
         mupp = self.canvas.mapSettings().mapUnitsPerPixel()
-        eps = mupp * 5.0  # 切割线长度（上下各 eps）
+        eps = mupp * 5.0  # 切割线长度
 
         for fid in self.feature_ids:
             orig_geom = self.before_geometries.get(fid)
@@ -248,11 +200,9 @@ class SplitLinesCommand(QUndoCommand):
                     try:
                         result, parts, _ = geom_copy.splitGeometry(split_line, False)
                     except TypeError:
-                        # 某些版本需要额外参数
                         result, parts, _ = geom_copy.splitGeometry(split_line, False, [])
 
                     if result == Qgis.GeometryOperationResult.Success and parts:
-                        # geom_copy 变成一段，其余在 parts 里
                         new_geoms_list.append(QgsGeometry(geom_copy))
                         for pg in parts:
                             new_geoms_list.append(QgsGeometry(pg))
@@ -262,7 +212,7 @@ class SplitLinesCommand(QUndoCommand):
 
                 geoms = new_geoms_list
 
-            # 最终 geoms 列表即为剪断后的若干段
+            # 最终geoms列表即为剪断后的若干段
             if not geoms:
                 # 没有产生新几何，保持原几何
                 self.after_geometries[fid] = QgsGeometry(orig_geom)
@@ -282,16 +232,11 @@ class SplitLinesCommand(QUndoCommand):
         self._prepared = True
 
     def redo(self):
-        """
-        执行剪断：
-          - 更新原要素几何为 after_geometries
-          - 根据 new_feature_data 新建要素，记录 new_feature_ids
-        """
         self._prepare_split()
         provider = self.layer.dataProvider()
         fields = self.layer.fields()
 
-        # 1. 先更新原要素几何
+        # 更新原要素几何
         for fid, new_geom in self.after_geometries.items():
             f = self.layer.getFeature(fid)
             if not f.isValid():
@@ -301,10 +246,10 @@ class SplitLinesCommand(QUndoCommand):
             if not ok:
                 print("[SplitLinesCommand] updateFeature in redo failed for fid", fid)
 
-        # 2. 清空旧的 ID，准备记录本次新建的要素 ID
+        # 清空旧ID，准备记录本次新建的要素ID
         self.new_feature_ids = []
 
-        # 3. 根据几何+属性构造临时 QgsFeature 列表
+        # 根据几何+属性构造临时QgsFeature列表
         feats = []
         for geom, attrs in self.new_feature_data:
             nf = QgsFeature(fields)
@@ -313,7 +258,6 @@ class SplitLinesCommand(QUndoCommand):
             feats.append(nf)
 
         if feats:
-            # 注意：这里仍然使用 dataProvider().addFeatures
             ok, added = provider.addFeatures(feats)
             if not ok:
                 print("[SplitLinesCommand] addFeatures in redo failed")
@@ -327,12 +271,7 @@ class SplitLinesCommand(QUndoCommand):
         self.canvas.refresh()
 
     def undo(self):
-        """
-        撤销剪断：
-          - 删除本命令新建的要素
-          - 恢复原几何
-        """
-        # 1. 删除新要素
+        # 删除新要素
         if self.new_feature_ids:
             for fid in self.new_feature_ids:
                 if fid >= 0:
@@ -341,7 +280,7 @@ class SplitLinesCommand(QUndoCommand):
                         print("[SplitLinesCommand] deleteFeature in undo failed for fid", fid)
             self.new_feature_ids = []
 
-        # 2. 恢复原几何
+        # 恢复原几何
         for fid, old_geom in self.before_geometries.items():
             f = self.layer.getFeature(fid)
             if not f.isValid():
@@ -359,11 +298,6 @@ class SplitLinesCommand(QUndoCommand):
 # 派生类AdjustLineCommand:实现线节点平差功能，无需重载undo/redo函数
 # =============================================================================
 class AdjustLineCommand(GeometryEditCommand):
-    """
-    线节点平差命令：将同一条线要素的终点移动到起点位置，使线段闭合。
-    使用通用的 GeometryEditCommand 逻辑（更新几何 + 刷新顶点层 + 支持 undo/redo）。
-    """
-
     def __init__(self, canvas, layer, vertex_layer,
                  feature_id, before_geometry, after_geometry,
                  text="Adjust line endpoints (close line)"):
@@ -382,12 +316,6 @@ class AdjustLineCommand(GeometryEditCommand):
 # 派生类FormatLineCommand:实现同一图层不同线之间的格式刷功能，需重载undo/redo函数
 # =============================================================================
 class FormatLineCommand(QUndoCommand):
-    """
-    格式刷命令：
-    - 将一条线要素的属性（样式相关字段）应用到另一条线要素上
-    - 支持 undo/redo
-    """
-
     def __init__(self, canvas, layer: QgsVectorLayer,
                  target_fid: int,
                  before_attrs, after_attrs,
@@ -397,14 +325,11 @@ class FormatLineCommand(QUndoCommand):
         self.canvas = canvas
         self.layer = layer
         self.target_fid = target_fid
-        # 属性要 copy 一份，避免外部修改
+
         self.before_attrs = list(before_attrs) if before_attrs is not None else None
         self.after_attrs = list(after_attrs) if after_attrs is not None else None
 
     def _apply_attrs(self, attrs):
-        if attrs is None:
-            return
-
         f = self.layer.getFeature(self.target_fid)
         if not f.isValid():
             print("[FormatLineCommand] target feature invalid:", self.target_fid)
@@ -430,12 +355,6 @@ class FormatLineCommand(QUndoCommand):
 # 派生类FormatLayerStyleCommand:实现不同图层不同线之间的格式刷功能，需重载undo/redo函数
 # =============================================================================
 class FormatLayerStyleCommand(QUndoCommand):
-    """
-    图层样式格式刷命令：
-    - 将 source_layer 的 renderer 应用到 target_layer
-    - 支持 undo/redo 恢复原样式
-    """
-
     def __init__(self, canvas, source_layer, target_layer,
                  text="Apply layer style"):
         super().__init__(text)
@@ -444,7 +363,7 @@ class FormatLayerStyleCommand(QUndoCommand):
         self.source_layer = source_layer
         self.target_layer = target_layer
 
-        # renderer 需要 clone，避免引用同一个对象
+        # 避免引用同一个对象
         self.before_renderer = target_layer.renderer().clone()
         self.after_renderer = source_layer.renderer().clone()
 
@@ -463,20 +382,12 @@ class FormatLayerStyleCommand(QUndoCommand):
 # 派生类SplitPolygonCommand:实现分割区功能，需重载undo/redo函数
 # =============================================================================
 class SplitPolygonCommand(GeometryEditCommand):
-    """
-    分割区命令：
-    - 使用一条折线（split_line_points）对若干面要素进行分割
-    - 原要素几何更新为分割后的第一块
-    - 其它部分作为新要素加入图层
-    - 支持 undo/redo
-    """
-
     def __init__(self, canvas, layer: QgsVectorLayer,
                  feature_ids,
                  split_line_points,
                  text: str = "Split polygon with line"):
 
-        # 1. 先调用基类构造函数，占个位即可
+        # 先调用基类构造函数占位
         rep_fid = feature_ids[0] if feature_ids else None
 
         super().__init__(
@@ -489,7 +400,7 @@ class SplitPolygonCommand(GeometryEditCommand):
             text=text,
         )
 
-        # 2. 然后做本命令自己的初始化
+        # 然后做本命令自己的初始化
         self.feature_ids = list(feature_ids)
         self.split_line = [QgsPointXY(p) for p in split_line_points]
 
@@ -506,11 +417,6 @@ class SplitPolygonCommand(GeometryEditCommand):
         self._prepared = False
 
     def _prepare_split(self):
-        """
-        只在第一次 redo() 时计算分割结果：
-        - 对每个面要素调用 splitGeometry
-        - 第一块写回原要素，其他块记入 new_feature_data
-        """
         if self._prepared:
             return
 
@@ -530,7 +436,6 @@ class SplitPolygonCommand(GeometryEditCommand):
             try:
                 result, new_geoms, _ = geom.splitGeometry(self.split_line, False)
             except TypeError:
-                # 某些版本带一个额外参数
                 result, new_geoms, _ = geom.splitGeometry(self.split_line, False, [])
 
             if result != Qgis.GeometryOperationResult.Success or not new_geoms:
@@ -538,7 +443,6 @@ class SplitPolygonCommand(GeometryEditCommand):
                 self.after_geometries[fid] = QgsGeometry(orig_geom)
                 continue
 
-            # geom 已经变成一部分，其余在 new_geoms 里
             self.after_geometries[fid] = QgsGeometry(geom)
 
             f = self.layer.getFeature(fid)
@@ -552,11 +456,6 @@ class SplitPolygonCommand(GeometryEditCommand):
         self._prepared = True
 
     def redo(self):
-        """
-        执行分割：
-          - 更新原要素几何为 after_geometries
-          - 根据 new_feature_data 新建要素，记录 new_feature_ids
-        """
         self._prepare_split()
         provider = self.layer.dataProvider()
         fields = self.layer.fields()
@@ -594,11 +493,6 @@ class SplitPolygonCommand(GeometryEditCommand):
         self.canvas.refresh()
 
     def undo(self):
-        """
-        撤销分割：
-          - 删除本命令新建的要素
-          - 恢复原几何
-        """
         # 删除新要素
         if self.new_feature_ids:
             for fid in self.new_feature_ids:
@@ -626,13 +520,6 @@ class SplitPolygonCommand(GeometryEditCommand):
 # 派生类DigPolygonCommand:实现分割区功能，无需重载undo/redo函数
 # =============================================================================
 class DigPolygonCommand(GeometryEditCommand):
-    """
-    区中挖洞命令：
-    - 对单个面要素的几何执行 difference(hole_geom)
-    - before_geometry / after_geometry 由外部计算好传入
-    - 顶点图层在面编辑中一般不需要，因此 vertex_layer 传 None
-    """
-
     def __init__(self, canvas, layer,
                  feature_id: int,
                  before_geometry: QgsGeometry,

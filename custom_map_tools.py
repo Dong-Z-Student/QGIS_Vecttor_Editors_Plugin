@@ -22,10 +22,6 @@ from .commands import MoveVertexCommand
 # 工具LineSelectTool:用于在活动图层上选择一条线要素（用于线上移动点/线上删除点功能）
 # =============================================================================
 class LineSelectTool(QgsMapTool):
-    """
-    在指定线图层上，通过鼠标点击选择一条最近的线要素。
-    选中后发出 lineSelected(fid) 信号。
-    """
     lineSelected = pyqtSignal(int)  # 选中要素 id
 
     def __init__(self, canvas, line_layer: QgsVectorLayer):
@@ -50,7 +46,7 @@ class LineSelectTool(QgsMapTool):
         min_dist = float("inf")
         best_fid = None
 
-        # 简单遍历找到最近的一条线（线不多的话完全够用）
+        # 简单遍历找到最近的一条线
         for f in self.layer.getFeatures():
             g = f.geometry()
             if g.isEmpty():
@@ -65,13 +61,9 @@ class LineSelectTool(QgsMapTool):
 
         tol = self.canvas.mapSettings().mapUnitsPerPixel() * 10
         if min_dist > tol:
-            # 点击位置离任何一条线都太远，就不算选中
             return
 
-        # 用 QGIS 自带的选中高亮这条线
         self.layer.selectByIds([best_fid])
-
-        # 发信号让插件知道选中了哪条线
         self.lineSelected.emit(best_fid)
 
 
@@ -79,11 +71,6 @@ class LineSelectTool(QgsMapTool):
 # 工具VertexSelectTool：在已选中的线要素上选择一个顶点（用于线上移动点/线上删除点功能）
 # =============================================================================
 class VertexSelectTool(QgsMapTool):
-    """
-    在一条已知线要素上选择一个顶点：
-    - 进入工具时，建立一个内存点图层显示所有顶点
-    - 点击某个顶点附近：高亮这个点，发出 vertexSelected(point) 信号
-    """
     vertexSelected = pyqtSignal(object)  # QgsPointXY
 
     def __init__(self, canvas, line_layer: QgsVectorLayer, feature_id: int):
@@ -92,8 +79,8 @@ class VertexSelectTool(QgsMapTool):
         self.layer = line_layer
         self.feature_id = feature_id
 
-        self.vertex_layer = None          # 显示所有顶点的内存图层
-        self.selected_rb: QgsRubberBand | None = None  # 高亮当前选中的顶点
+        self.vertex_layer = None
+        self.selected_rb: QgsRubberBand | None = None
 
         self.setCursor(Qt.CrossCursor)
 
@@ -101,7 +88,6 @@ class VertexSelectTool(QgsMapTool):
         self._populate_vertex_layer()
 
     # ---------- 顶点图层 ----------
-
     def _create_vertex_layer(self):
         crs_authid = self.layer.crs().authid()
         uri = f"Point?crs={crs_authid}"
@@ -110,7 +96,7 @@ class VertexSelectTool(QgsMapTool):
             self.vertex_layer = None
             return
 
-        # 小蓝点
+        # 蓝点
         symbol_layer = QgsSimpleMarkerSymbolLayer()
         symbol_layer.setSize(2.5)
         marker_symbol = QgsMarkerSymbol()
@@ -152,8 +138,7 @@ class VertexSelectTool(QgsMapTool):
         self.vertex_layer.triggerRepaint()
         self.canvas.refresh()
 
-    # ---------- 找最近顶点 & 高亮 ----------
-
+    # ---------- 找最近顶点&高亮 ----------
     def _find_nearest_vertex(self, map_pt: QgsPointXY):
         feature = self.layer.getFeature(self.feature_id)
         if not feature.isValid():
@@ -186,8 +171,7 @@ class VertexSelectTool(QgsMapTool):
         self.selected_rb.reset(Qgis.GeometryType.Point)
         self.selected_rb.addPoint(pt)
 
-    # ---------- 鼠标 ----------
-
+    # ----------鼠标----------
     def canvasReleaseEvent(self, event):
         if event.button() != Qt.LeftButton:
             return
@@ -200,18 +184,12 @@ class VertexSelectTool(QgsMapTool):
         # 高亮
         self._highlight_vertex(nearest)
 
-        # 通知外部：选中了这个顶点
         self.vertexSelected.emit(nearest)
 
     def deactivate(self):
-        # 不在这里删除 selected_rb，让黄色高亮在切换工具后仍然可见
         super().deactivate()
 
     def clearHighlight(self):
-        """
-        显式清除选中顶点的高亮 RubberBand。
-        在插件主类中调用，比如“编辑完成”时。
-        """
         if self.selected_rb is not None:
             self.canvas.scene().removeItem(self.selected_rb)
             self.selected_rb = None
@@ -221,18 +199,6 @@ class VertexSelectTool(QgsMapTool):
 # 工具LineVertexMoveTool：用于移动已经选中的线上选中的点（用于线上移动点功能）
 # =============================================================================
 class LineVertexMoveTool(QgsMapTool):
-    """
-    只移动“已选顶点”的线编辑工具。
-
-    构造参数：
-        canvas          : QgsMapCanvas
-        line_layer      : 线图层
-        feature_id      : 要编辑的线要素 id
-        undo_stack      : QUndoStack
-        selected_vertex : 已选顶点（QgsPointXY）
-        vertex_layer    : 显示所有顶点的内存点图层（可复用 VertexSelectTool 中的）
-    """
-
     editingFinished = pyqtSignal()
 
     def __init__(self, canvas, line_layer, feature_id,
@@ -240,21 +206,19 @@ class LineVertexMoveTool(QgsMapTool):
         QgsMapTool.__init__(self, canvas)
 
         self.canvas = canvas
-        self.layer = line_layer          # QgsVectorLayer
+        self.layer = line_layer
         self.feature_id = feature_id
-        self.undo_stack = undo_stack     # QUndoStack
+        self.undo_stack = undo_stack
 
         # 只允许移动这个顶点
         self.selected_vertex = QgsPointXY(selected_vertex)
-
-        # 已有的顶点图层可以复用，没有的话就自己创建一个
         self.vertex_layer = vertex_layer
 
         # 状态
         self._dragging = False
-        self._move_rb = None            # QgsRubberBand
-        self._start_vertex = None       # QgsPointXY
-        self._before_geom = None        # QgsGeometry
+        self._move_rb = None
+        self._start_vertex = None
+        self._before_geom = None
 
         self.setCursor(Qt.OpenHandCursor)
 
@@ -286,9 +250,6 @@ class LineVertexMoveTool(QgsMapTool):
         self.canvas.setLayers(layers)
 
     def _populate_vertex_layer(self):
-        """
-        用当前线要素几何刷新顶点图层（显示所有顶点）
-        """
         if not self.vertex_layer:
             return
 
@@ -375,7 +336,7 @@ class LineVertexMoveTool(QgsMapTool):
 
         self._before_geom = QgsGeometry(feature.geometry())
 
-        # 创建一个 RubberBand 显示正在被拖动的点
+        # 创建一个RubberBand显示正在被拖动的点
         self._clear_move_rubberband()
         self._move_rb = QgsRubberBand(self.canvas, Qgis.GeometryType.Point)
         self._move_rb.setColor(Qt.red)
@@ -388,7 +349,7 @@ class LineVertexMoveTool(QgsMapTool):
 
         curr_pt = self.toMapCoordinates(event.pos())
 
-        # 更新 RubberBand
+        # 更新RubberBand
         if self._move_rb:
             self._move_rb.reset(Qgis.GeometryType.Point)
             self._move_rb.addPoint(curr_pt)
@@ -426,7 +387,6 @@ class LineVertexMoveTool(QgsMapTool):
         after_geom = QgsGeometry(feature.geometry())
 
         if (self._before_geom is None) or self._before_geom.equals(after_geom):
-            # 没有实质变化就不入栈
             return
 
         cmd = MoveVertexCommand(
@@ -452,7 +412,6 @@ class LineVertexMoveTool(QgsMapTool):
 
     def deactivate(self):
         self._clear_move_rubberband()
-        # 顶点 layer 不在这里移除，这样可以在退出工具后继续看到顶点
         QgsMapTool.deactivate(self)
 
 
@@ -461,12 +420,6 @@ class LineVertexMoveTool(QgsMapTool):
 # FormatLineSelectTool
 # =============================================================================
 class FormatLineSelectTool(QgsMapTool):
-    """
-    格式刷用的线选择工具：
-    - 左键点击地图，遍历画布上所有线图层，找到最近的一条线要素
-    - 发出 featureSelected(layer, fid) 信号
-    """
-
     featureSelected = pyqtSignal(object, int)  # (QgsVectorLayer, fid)
 
     def __init__(self, canvas):
@@ -515,11 +468,6 @@ class FormatLineSelectTool(QgsMapTool):
 # 工具LinePairSelectTool:用于在同一图层上选择两个线要素（用于相交线剪断功能）
 # =============================================================================
 class LinePairSelectTool(QgsMapTool):
-    """
-    用于依次点击选择两条线要素。
-    选好两条后发出 linesSelected(fid1, fid2) 信号。
-    """
-
     linesSelected = pyqtSignal(int, int)
 
     def __init__(self, canvas, line_layer: QgsVectorLayer):
@@ -577,13 +525,6 @@ class LinePairSelectTool(QgsMapTool):
 # 工具MultiLayerLinePairSelectTool:用于在不同图层上选择两个线要素（用于相交线剪断功能）
 # =============================================================================
 class MultiLayerLinePairSelectTool(QgsMapTool):
-    """
-    跨图层的“两条线选择工具”：
-    - 第一次点击：在所有线图层中找到最近的一条线，记为第一条
-    - 第二次点击：同样找最近的一条线，记为第二条
-    - 选完两条线后发出信号：linesSelected(layer1, fid1, layer2, fid2)
-    """
-
     linesSelected = pyqtSignal(object, int, object, int)  # (layer1, fid1, layer2, fid2)
 
     def __init__(self, canvas):
@@ -595,10 +536,6 @@ class MultiLayerLinePairSelectTool(QgsMapTool):
         self._first_fid = None
 
     def _pick_nearest_line(self, map_pt):
-        """
-        在当前画布的所有线图层中，找到距离 map_pt 最近的一条线要素。
-        返回 (layer, fid) 或 (None, None)
-        """
         pt_geom = QgsGeometry.fromPointXY(QgsPointXY(map_pt))
 
         best_layer = None
@@ -653,21 +590,11 @@ class MultiLayerLinePairSelectTool(QgsMapTool):
 
         self.linesSelected.emit(layer1, fid1, layer2, fid2)
 
-        # 如果你希望一次操作后重新开始下一轮选择，可以清空 first：
-        # self._first_layer = None
-        # self._first_fid = None
-
 
 # =============================================================================
 # 工具LineAdjustSelectTool:用于框选两个平差节点（用于线节点平差功能）
 # =============================================================================
 class LineAdjustSelectTool(QgsMapTool):
-    """
-    用拉框方式选择需要进行节点平差的节点。
-
-    nodesSelected 信号参数：list of (fid, QgsPointXY)
-    """
-
     nodesSelected = pyqtSignal(object)  # 传一个 list 对象
 
     def __init__(self, canvas, line_layer: QgsVectorLayer):
@@ -680,8 +607,7 @@ class LineAdjustSelectTool(QgsMapTool):
         self._is_dragging = False
         self._start_map_point = None
 
-    # ---------------- RubberBand 相关 ----------------
-
+    # ----------------RubberBand相关----------------
     def _create_rubberband(self, p1: QgsPointXY, p2: QgsPointXY):
         if self._rb is None:
             self._rb = QgsRubberBand(self.canvas, Qgis.GeometryType.Polygon)
@@ -707,8 +633,7 @@ class LineAdjustSelectTool(QgsMapTool):
             self.canvas.scene().removeItem(self._rb)
             self._rb = None
 
-    # ---------------- 鼠标事件 ----------------
-
+    # ----------------鼠标事件----------------
     def canvasPressEvent(self, event):
         if event.button() != Qt.LeftButton:
             return
@@ -736,13 +661,8 @@ class LineAdjustSelectTool(QgsMapTool):
         nodes = self._collect_nodes_in_rect(rect)
         self.nodesSelected.emit(nodes)
 
-    # ---------------- 节点收集逻辑 ----------------
-
+    # ----------------节点收集逻辑----------------
     def _collect_nodes_in_rect(self, rect: QgsRectangle):
-        """
-        遍历当前线图层，收集矩形范围内的所有顶点。
-        返回格式：[(fid, QgsPointXY), ...]
-        """
         nodes = []
 
         if not isinstance(self.layer, QgsVectorLayer):
@@ -779,12 +699,6 @@ class LineAdjustSelectTool(QgsMapTool):
 # 工具PolygonSelectTool:用于选择区要素（用于分割区/区中挖洞功能）
 # =============================================================================
 class PolygonSelectTool(QgsMapTool):
-    """
-    面要素选择工具：
-    - 左键点击地图，在所有面图层中寻找最近的一个面要素
-    - 选中后发出 featureSelected(layer, fid) 信号
-    """
-
     featureSelected = pyqtSignal(object, int)  # (QgsVectorLayer, fid)
 
     def __init__(self, canvas):
@@ -835,26 +749,17 @@ class PolygonSelectTool(QgsMapTool):
 # 工具PolygonSplitLineTool:用于绘制分割线（用于分割区功能）
 # =============================================================================
 class PolygonSplitLineTool(QgsMapTool):
-    """
-    用于绘制分割线的工具：
-    - 左键点击：依次添加折线顶点
-    - 鼠标移动：从最后一个顶点到鼠标位置实时预览“拖尾”线段
-    - 右键点击：结束绘制（不再响应后续左键/鼠标移动），但保留已绘制的分割线
-    - 分割完成后，由外部调用 reset() 来清除分割线
-    """
-
     def __init__(self, canvas):
         super().__init__(canvas)
         self.canvas = canvas
         self.setCursor(Qt.CrossCursor)
 
-        self._points = []                 # 已确认的折线顶点（QgsPointXY 列表）
-        self._rb = None                   # RubberBand
-        self._current_mouse_point = None  # 当前鼠标位置（地图坐标）
-        self._finished = False            # 是否已结束绘制（右键后为 True）
+        self._points = []
+        self._rb = None
+        self._current_mouse_point = None
+        self._finished = False
 
-    # ------------ 内部：RubberBand 管理 ------------
-
+    # ------------RubberBand管理------------
     def _ensure_rubberband(self):
         if self._rb is None:
             self._rb = QgsRubberBand(self.canvas, Qgis.GeometryType.Line)
@@ -862,39 +767,28 @@ class PolygonSplitLineTool(QgsMapTool):
             self._rb.setStrokeColor(Qt.red)
 
     def _update_rubberband(self, temp_point=None):
-        """
-        用 _points + 可选的临时点（鼠标位置）更新显示。
-        """
         self._ensure_rubberband()
         self._rb.reset(Qgis.GeometryType.Line)
 
         for p in self._points:
             self._rb.addPoint(p)
 
-        # 如果有临时点，就把临时点也画上，实现“尾巴”跟着鼠标动
+        # 如果有临时点，就把临时点也画上，实现跟着鼠标动
         if temp_point is not None and self._points:
             self._rb.addPoint(QgsPointXY(temp_point))
 
-    # ------------ 对外接口 ------------
-
+    # ------------对外接口------------
     def points(self):
-        """
-        返回已确认的折线点（不包括鼠标预览点）
-        """
         return list(self._points)
 
     def reset(self):
-        """
-        清空折线和 RubberBand（通常在“分割区”执行完成后调用）。
-        """
         self._points = []
         self._current_mouse_point = None
         self._finished = False
         if self._rb:
             self._rb.reset(Qgis.GeometryType.Line)
 
-    # ------------ 地图事件 ------------
-
+    # ------------地图事件------------
     def canvasPressEvent(self, event):
         # 如果已经结束绘制，则忽略所有按键
         if self._finished:
@@ -907,39 +801,27 @@ class PolygonSplitLineTool(QgsMapTool):
         p = QgsPointXY(map_pt)
         self._points.append(p)
 
-        # 新增一个顶点后，更新 rubberband（此时没有临时点）
+        # 新增一个顶点，更新rubberband
         self._update_rubberband()
 
     def canvasMoveEvent(self, event):
-        # 已结束绘制 or 尚未有任何点 时，不预览
         if self._finished or not self._points:
             return
 
         map_pt = self.toMapCoordinates(event.pos())
         self._current_mouse_point = map_pt
-        # 用当前鼠标位置做临时点更新显示
         self._update_rubberband(temp_point=map_pt)
 
     def canvasReleaseEvent(self, event):
-        """
-        右键：结束绘制（不再添加点，不再预览），但保留已绘制的线。
-        左键：不做额外处理（真正添加点的逻辑在 canvasPressEvent 里）。
-        """
         if event.button() == Qt.RightButton:
             # 标记为已结束绘制，后续左键/移动都不再生效
             self._finished = True
             # 去掉鼠标“拖尾”预览，只保留最终折线
             self._update_rubberband(temp_point=None)
             return
-
-        # 其他按键，这里不需要做事
         return
 
     def deactivate(self):
-        """
-        注意：这里不删除 RubberBand，仅结束工具。
-        分割线在“分割区”执行完成后，由外部调用 reset() 来清除。
-        """
         super().deactivate()
 
 
@@ -947,40 +829,24 @@ class PolygonSplitLineTool(QgsMapTool):
 # 工具PolygonHoleDrawTool:用于绘制挖洞多边形（用于区中挖洞功能）
 # =============================================================================
 class PolygonHoleDrawTool(QgsMapTool):
-    """
-    区中挖洞时使用的多边形绘制工具。
-
-    mode 取值：
-      - "rectangle": 左键按下 → 移动 → 左键松开，绘制矩形
-      - "circle": 左键按下为圆心，移动确定半径，左键松开绘制近似圆形多边形
-      - "free": 左键逐点添加任意多边形顶点，右键结束绘制
-
-    共同特性：
-      - 绘制过程中实时显示多边形形状
-      - 右键点击后结束绘制（不再响应后续左键/移动），但保留已绘制的图形
-      - 使用 points() 返回当前多边形顶点序列（未必闭合，外部可决定是否补首尾）
-      - reset() 清空多边形和 RubberBand，一般在挖洞完成后调用
-    """
-
     def __init__(self, canvas, mode: str):
         super().__init__(canvas)
         self.canvas = canvas
         self.setCursor(Qt.CrossCursor)
 
-        self.mode = mode  # "rectangle" / "circle" / "free"
+        self.mode = mode
 
-        self._points = []                 # 已确认的多边形顶点（QgsPointXY 列表）
-        self._rb = None                   # QgsRubberBand（Polygon）
-        self._finished = False            # 是否已结束绘制
+        self._points = []
+        self._rb = None
+        self._finished = False
 
         # 矩形模式用
-        self._start_point = None          # 左键按下的起点
+        self._start_point = None
 
         # 圆形模式用
-        self._center_point = None         # 圆心
+        self._center_point = None
 
-    # ------------ 内部：RubberBand 管理 ------------
-
+    # ------------RubberBand管理------------
     def _ensure_rubberband(self):
         if self._rb is None:
             self._rb = QgsRubberBand(self.canvas, Qgis.GeometryType.Polygon)
@@ -989,10 +855,6 @@ class PolygonHoleDrawTool(QgsMapTool):
             self._rb.setFillColor(Qt.transparent)
 
     def _update_polygon(self, pts=None):
-        """
-        根据 pts 更新 RubberBand，如果 pts 为 None，则用 self._points。
-        会自动闭合首尾（用于显示）。
-        """
         self._ensure_rubberband()
         self._rb.reset(Qgis.GeometryType.Polygon)
 
@@ -1011,16 +873,9 @@ class PolygonHoleDrawTool(QgsMapTool):
     # ------------ 对外接口 ------------
 
     def points(self):
-        """
-        返回已确认的多边形顶点列表（不含鼠标预览点）。
-        外部如需闭合，可自行在末尾补回首点。
-        """
         return list(self._points)
 
     def reset(self):
-        """
-        清空多边形和 RubberBand（一般在“区中挖洞”执行完后调用）。
-        """
         self._points = []
         self._finished = False
         self._start_point = None
@@ -1028,8 +883,7 @@ class PolygonHoleDrawTool(QgsMapTool):
         if self._rb:
             self._rb.reset(Qgis.GeometryType.Polygon)
 
-    # ------------ 辅助：构造矩形 & 圆形顶点 ------------
-
+    # ------------辅助：构造矩形&圆形顶点------------
     def _build_rectangle_points(self, p1: QgsPointXY, p2: QgsPointXY):
         x1, y1 = p1.x(), p1.y()
         x2, y2 = p2.x(), p2.y()
@@ -1050,8 +904,7 @@ class PolygonHoleDrawTool(QgsMapTool):
             pts.append(QgsPointXY(x, y))
         return pts
 
-    # ------------ 地图事件 ------------
-
+    # ------------地图事件------------
     def canvasPressEvent(self, event):
         if self._finished:
             return
@@ -1096,7 +949,7 @@ class PolygonHoleDrawTool(QgsMapTool):
         elif self.mode == "circle":
             if self._center_point is None:
                 return
-            # 半径为中心到当前鼠标位置的距离
+            #半径为中心到当前鼠标位置的距离
             dx = p.x() - self._center_point.x()
             dy = p.y() - self._center_point.y()
             radius = math.hypot(dx, dy)
@@ -1107,7 +960,7 @@ class PolygonHoleDrawTool(QgsMapTool):
             self._update_polygon(self._points)
 
         elif self.mode == "free":
-            # 自由多边形：用当前鼠标位置作为临时点进行预览
+            #自由多边形：用当前鼠标位置作为临时点进行预览
             if not self._points:
                 return
             preview_pts = list(self._points)
@@ -1116,9 +969,9 @@ class PolygonHoleDrawTool(QgsMapTool):
 
     def canvasReleaseEvent(self, event):
         if event.button() == Qt.RightButton:
-            # 右键结束绘制，不再响应后续事件，但保留当前图形
+            #右键结束绘制，不再响应后续事件，但保留当前图形
             self._finished = True
-            self._update_polygon()  # 用当前 self._points 更新一次
+            self._update_polygon()
             return
 
         if event.button() != Qt.LeftButton:
@@ -1132,12 +985,7 @@ class PolygonHoleDrawTool(QgsMapTool):
             self._finished = True
             self._update_polygon()
         else:
-            # free 模式不在这里结束，而是靠右键结束
             pass
 
     def deactivate(self):
-        """
-        不删除 RubberBand，只是结束工具。
-        RubberBand 会在外部调用 reset() 时被清空。
-        """
         super().deactivate()

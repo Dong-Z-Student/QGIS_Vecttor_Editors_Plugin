@@ -90,12 +90,11 @@ class VectorEditors:
         # Must be set in initGui() to survive plugin reloads
         self.first_start = None
 
-        self.dock = None  # 新增：保存 dock 对象
-        self.dlg = None  # 保证有个成员句柄
+        self.dock = None
+        self.dlg = None
 
         self.line_select_tool = None
         self.vertex_select_tool = None
-        # --- 新增：用于线顶点移动 ---
         self.canvas: QgsMapCanvas = iface.mapCanvas()
         self.undo_stack = QUndoStack(self.iface.mainWindow())
         self.move_vertex_tool: LineVertexMoveTool | None = None
@@ -108,7 +107,7 @@ class VectorEditors:
         self.adjust_select_tool = None
         self.adjust_line_layer = None
         self.format_select_tool = None
-        self.format_stage = None  # 'source' 或 'target'
+        self.format_stage = None
         self.format_source_layer = None
         self.format_source_fid = None
         self.format_source_attrs = None
@@ -117,8 +116,8 @@ class VectorEditors:
         self.polygon_split_layer = None
         self.polygon_split_feature_ids = []
         self.polygon_split_line_points = None
-        self.polygon_hole_tool = None  # 绘制挖洞多边形的工具
-        self.polygon_hole_points = None  # 挖洞多边形的顶点列表
+        self.polygon_hole_tool = None
+        self.polygon_hole_points = None
 
     # noinspection PyMethodMayBeStatic
     def tr(self, message):
@@ -282,13 +281,6 @@ class VectorEditors:
         self.dlg.show()
         self.dlg.raise_()
         self.dlg.activateWindow()
-        """# Run the dialog event loop
-        result = self.dlg.exec_()
-        # See if OK was pressed
-        if result:
-            # Do something useful here - delete the line containing pass and
-            # substitute with your code.
-            pass"""
 
 
 # ------------------------------------------------------------------------------------------------------------
@@ -356,22 +348,18 @@ class VectorEditors:
                                 self.tr("请先选择线要素"))
             return
 
-        # ===== 关键：清理之前一次选点工具和它的高亮 / 顶点图层 =====
-        # 1. 旧的 VertexSelectTool：清掉黄色高亮
+        # 清理前一次选点工具和它的高亮/顶点图层
         if self.vertex_select_tool is not None:
             try:
-                # 如果之前有黄色高亮，先删掉
                 self.vertex_select_tool.clearHighlight()
             except Exception:
                 pass
 
-            # 如果当前 map tool 正是它，就解绑
             if self.canvas.mapTool() is self.vertex_select_tool:
                 self.canvas.unsetMapTool(self.vertex_select_tool)
 
             self.vertex_select_tool = None
 
-        # 2. 老的顶点内存图层（蓝点）也一并移除
         if self.vertex_layer is not None:
             layers = self.canvas.layers()
             if self.vertex_layer in layers:
@@ -379,10 +367,9 @@ class VectorEditors:
                 self.canvas.setLayers(layers)
             self.vertex_layer = None
 
-        # 3. 当前选中的顶点也清空，让用户重新选
         self.selected_vertex = None
 
-        # ===== 正式进入新的选点流程 =====
+        # 正式进入新的选点流程
         QMessageBox.information(self.iface.mainWindow(),
                                 self.tr("选择节点"),
                                 self.tr("请在选择的线要素上选择一个节点"))
@@ -396,11 +383,8 @@ class VectorEditors:
         self.canvas.setMapTool(self.vertex_select_tool)
 
     def _on_vertex_selected(self, pt):
-        """
-        pt 是 QgsPointXY
-        """
         self.selected_vertex = pt
-        # 保存顶点图层，后面 MoveVertexTool 可以复用
+        # 保存顶点图层，MoveVertexTool可以复用
         self.vertex_layer = self.vertex_select_tool.vertex_layer
 
         # 退出顶点选择工具，但不移除顶点图层，这样高亮还能看见
@@ -428,10 +412,10 @@ class VectorEditors:
                                 self.tr("请先在线要素上选择一个节点"))
             return
 
-        # ===== 关键：清理旧的移动工具及其 RubberBand =====
+        # 清理旧移动工具及其RubberBand
         if self.move_vertex_tool is not None:
             try:
-                self.move_vertex_tool.deactivate()  # 里头会清掉红色 RubberBand
+                self.move_vertex_tool.deactivate()
             except Exception:
                 pass
 
@@ -440,25 +424,19 @@ class VectorEditors:
 
             self.move_vertex_tool = None
 
-        # ===== 新建移动工具 =====
+        # 新建移动工具
         self.move_vertex_tool = LineVertexMoveTool(
             canvas=self.canvas,
             line_layer=self.selected_line_layer,
             feature_id=self.selected_feature_id,
             undo_stack=self.undo_stack,
             selected_vertex=self.selected_vertex,
-            vertex_layer=self.vertex_layer  # 复用当前的顶点显示层
+            vertex_layer=self.vertex_layer
         )
         self.move_vertex_tool.editingFinished.connect(self._on_vertex_editing_finished)
         self.canvas.setMapTool(self.move_vertex_tool)
 
     def on_delete_vertex_clicked(self):
-        """
-        删除当前已选线上的已选顶点：
-        - 依赖于前面“选择线”、“选择顶点”已经完成
-        - 弹出确认框，点“是”才真正删除
-        - 删除通过 DeleteVertexCommand 完成，支持 undo/redo
-        """
         if not self.selected_line_layer or self.selected_feature_id is None:
             QMessageBox.warning(
                 self.iface.mainWindow(),
@@ -510,7 +488,7 @@ class VectorEditors:
 
         tol = self.canvas.mapSettings().mapUnitsPerPixel() * 0.5
 
-        # ---- 计算删除后的几何 ----
+        # 计算删除后的几何
         found = False
 
         if before_geom.isMultipart():
@@ -576,27 +554,21 @@ class VectorEditors:
             )
             return
 
-        # ---- 使用命令模式：压入 DeleteVertexCommand ----
+        # 压入DeleteVertexCommand
         cmd = DeleteVertexCommand(
             canvas=self.canvas,
             layer=layer,
-            vertex_layer=self.vertex_layer,  # 显示顶点的内存图层
+            vertex_layer=self.vertex_layer,
             feature_id=fid,
             before_geometry=before_geom,
             after_geometry=after_geom
         )
 
         self.undo_stack.push(cmd)
-
-        # 可选：删除后，当前选顶点失效，清空，让用户重新选择
         self.selected_vertex = None
 
 
     def _on_vertex_editing_finished(self):
-        """
-        顶点编辑结束：简单地取消 map tool。
-        你也可以在这里切回 QGIS 默认选择工具。
-        """
         if self.move_vertex_tool:
             self.canvas.unsetMapTool(self.move_vertex_tool)
             self.move_vertex_tool = None
@@ -607,11 +579,6 @@ class VectorEditors:
     # 相交线剪断
     # ------------------------------------------------------
     def on_split_line_clicked(self):
-        """
-        相交线剪断入口：
-        - 不再只针对当前激活图层
-        - 而是在画布上的所有线图层中选择两条线
-        """
         # 检查画布上是否存在至少一个线图层
         line_layers = [
             lyr for lyr in self.canvas.layers()
@@ -647,9 +614,6 @@ class VectorEditors:
         self.canvas.setMapTool(self.split_line_tool)
 
     def _dedupe_points(self, points, tol=None):
-        """
-        对一组 QgsPointXY 做去重，避免非常靠近的点重复剪断。
-        """
         if tol is None:
             tol = self.canvas.mapSettings().mapUnitsPerPixel() * 0.5
 
@@ -661,11 +625,6 @@ class VectorEditors:
         return unique
 
     def _find_self_intersections(self, geom: QgsGeometry):
-        """
-        查找一条线几何的自相交点（仅针对线几何）。
-        返回 QgsPointXY 列表。
-        实现方式：对每对非相邻线段做 GEOS intersection，如果得到点则视为自相交。
-        """
         pts = []
         tol = self.canvas.mapSettings().mapUnitsPerPixel() * 2.0
 
@@ -685,7 +644,7 @@ class VectorEditors:
                 g1 = QgsGeometry.fromPolylineXY([p1, p2])
 
                 for j in range(i + 2, n - 1):
-                    # 对于闭合线段，(0, n-2) 共享端点，视为正常，不算自相交
+                    # 对于闭合线段，(0, n-2)共享端点，视为正常，不算自相交
                     if i == 0 and j == n - 2:
                         continue
 
@@ -716,10 +675,6 @@ class VectorEditors:
         return pts
 
     def _extract_intersection_points(self, inter_geom: QgsGeometry):
-        """
-        从两条线的相交结果中提取交点（只处理点 / 多点）。
-        返回 QgsPointXY 列表。
-        """
         pts = []
         if inter_geom.isEmpty():
             return pts
@@ -731,23 +686,17 @@ class VectorEditors:
             else:
                 pts.append(QgsPointXY(inter_geom.asPoint()))
 
-        # 如果是线重合（Line 类型）等情况，当前版本不处理，返回空
         return pts
 
     def _on_split_lines_selected(self, layer1: QgsVectorLayer, fid1: int,
                                  layer2: QgsVectorLayer, fid2: int):
-        """
-        MultiLayerLinePairSelectTool 选好两条线后触发：
-        - 支持两条线来自同一图层或不同图层
-        - 其余逻辑（交点检查、自相交检查、多交点剪断）保持不变
-        """
         # 取消工具
         if self.split_line_tool is not None:
             if self.canvas.mapTool() is self.split_line_tool:
                 self.canvas.unsetMapTool(self.split_line_tool)
             self.split_line_tool = None
 
-        # ---- 基础检查 ----
+        # 基础检查
         for lyr in (layer1, layer2):
             if not isinstance(lyr, QgsVectorLayer):
                 QMessageBox.warning(
@@ -784,7 +733,7 @@ class VectorEditors:
             )
             return
 
-        # ------- 1. 计算两条线之间的所有交点 -------
+        # 计算两条线之间的所有交点
         inter = g1.intersection(g2)
         inter_points = self._extract_intersection_points(inter)
 
@@ -796,7 +745,7 @@ class VectorEditors:
             )
             return
 
-        # 先问是否要剪断（仅针对两条线之间的交点）
+        # 先问是否要剪断
         reply = QMessageBox.question(
             self.iface.mainWindow(),
             "相交线剪断",
@@ -807,7 +756,7 @@ class VectorEditors:
         if reply != QMessageBox.Yes:
             return
 
-        # ------- 2. 查找每条线的自相交点 -------
+        # 查找每条线的自相交点
         self_pts1 = self._find_self_intersections(g1)
         self_pts2 = self._find_self_intersections(g2)
 
@@ -825,7 +774,7 @@ class VectorEditors:
                 split_points.extend(self_pts1)
                 split_points.extend(self_pts2)
 
-        # ------- 3. 去重交点 -------
+        # 去重交点
         split_points = self._dedupe_points(split_points)
         if not split_points:
             QMessageBox.information(
@@ -835,7 +784,7 @@ class VectorEditors:
             )
             return
 
-        # ------- 4. 确保相关图层进入编辑状态 -------
+        # 确保相关图层进入编辑状态
         for lyr in {layer1, layer2}:
             if not lyr.isEditable():
                 if not lyr.startEditing():
@@ -846,7 +795,7 @@ class VectorEditors:
                     )
                     return
 
-        # ------- 5. 构造命令并压入 undo 栈 -------
+        # 构造命令并压入undo栈
         if layer1 == layer2:
             # 同一图层，仍然用一个命令处理两条线
             cmd = SplitLinesCommand(
@@ -858,7 +807,7 @@ class VectorEditors:
             )
             self.undo_stack.push(cmd)
         else:
-            # 不同图层：对每个图层各建一个命令，用宏打包成一次操作
+            # 对每个图层各建一个命令，用宏打包成一次操作
             self.undo_stack.beginMacro("Split lines at intersections (multi-layer)")
 
             cmd1 = SplitLinesCommand(
@@ -885,12 +834,6 @@ class VectorEditors:
     # 线节点平差
     # ------------------------------------------------------
     def on_adjust_line_clicked(self):
-        """
-        线节点平差：第一步
-        - 检查当前激活图层是否为可编辑线图层
-        - 提示用户框选需要平差的节点
-        - 启用 LineAdjustSelectTool 进行拉框选择
-        """
         layer = self.iface.activeLayer()
         if not isinstance(layer, QgsVectorLayer):
             QMessageBox.warning(
@@ -940,17 +883,6 @@ class VectorEditors:
         self.canvas.setMapTool(self.adjust_select_tool)
 
     def _on_adjust_nodes_selected(self, nodes):
-        """
-        拉框选择完成后回调：
-        nodes: list of (fid, QgsPointXY)
-
-        检查逻辑：
-        1. 必须选中且仅选中两个节点
-        2. 两节点必须属于同一条线要素
-        3. 两节点必须分别接近该线要素的“整体起点”和“整体终点”
-        4. 若起终点距离过大，先提示一次是否继续
-        5. 确认后执行：将起点和终点都移动到中点位置，使线段闭合
-        """
         # 结束并清理选择工具
         if self.adjust_select_tool is not None:
             if self.canvas.mapTool() is self.adjust_select_tool:
@@ -961,7 +893,7 @@ class VectorEditors:
         if layer is None:
             return
 
-        # --- 1. 检查节点个数 ---
+        # 检查节点个数
         if not nodes or len(nodes) != 2:
             QMessageBox.warning(
                 self.iface.mainWindow(),
@@ -972,7 +904,7 @@ class VectorEditors:
 
         (fid1, pt1), (fid2, pt2) = nodes
 
-        # --- 2. 检查是否同一线要素 ---
+        # 检查是否同一线要素
         if fid1 != fid2:
             QMessageBox.warning(
                 self.iface.mainWindow(),
@@ -981,7 +913,7 @@ class VectorEditors:
             )
             return
 
-        # --- 3. 获取该要素几何 ---
+        # 获取该要素几何
         f = layer.getFeature(fid1)
         if not f.isValid():
             QMessageBox.warning(
@@ -1000,7 +932,7 @@ class VectorEditors:
             )
             return
 
-        # 无论单部件 / 多部件，都抽出“整体首点”和“整体尾点”
+        # 无论单部件/多部件，都抽出“整体首点”和“整体尾点”
         if geom.isMultipart():
             parts = geom.asMultiPolyline()
             if not parts or not parts[0] or not parts[-1]:
@@ -1036,7 +968,7 @@ class VectorEditors:
         role1 = classify(pt1)
         role2 = classify(pt2)
 
-        # --- 4. 必须是“起点 + 终点”组合 ---
+        # 必须是“起点+终点”组合
         if {role1, role2} != {"start", "end"}:
             QMessageBox.warning(
                 self.iface.mainWindow(),
@@ -1045,9 +977,8 @@ class VectorEditors:
             )
             return
 
-        # --- 5. 起点和终点距离检查 ---
+        # 起点和终点距离检查
         dist = start_pt.distance(end_pt)
-        # 这里给一个比较宽松的“过大”判断阈值，你可以按需要调大/调小
         max_dist = self.canvas.mapSettings().mapUnitsPerPixel() * 50.0
 
         if dist > max_dist:
@@ -1061,7 +992,7 @@ class VectorEditors:
             if reply_dist != QMessageBox.Yes:
                 return
 
-        # --- 6. 确认是否执行平差 ---
+        # 确认是否执行平差
         reply = QMessageBox.question(
             self.iface.mainWindow(),
             "线节点平差",
@@ -1073,14 +1004,14 @@ class VectorEditors:
         if reply != QMessageBox.Yes:
             return
 
-        # --- 7. 计算中点：起点和终点都移动到这里 ---
+        # 计算中点：起点和终点都移动到这里
         mid_x = (start_pt.x() + end_pt.x()) / 2.0
         mid_y = (start_pt.y() + end_pt.y()) / 2.0
         mid_pt = QgsPointXY(mid_x, mid_y)
 
         before_geom = QgsGeometry(geom)
 
-        # --- 8. 构造新的几何：首尾都改为中点 ---
+        # 构造新的几何：首尾都改为中点
         if geom.isMultipart():
             parts = geom.asMultiPolyline()
             new_parts = []
@@ -1103,11 +1034,11 @@ class VectorEditors:
             new_line[-1] = QgsPointXY(mid_pt)
             after_geom = QgsGeometry.fromPolylineXY(new_line)
 
-        # --- 9. 命令模式：压入 AdjustLineCommand，支持 undo/redo ---
+        # 命令模式：压入AdjustLineCommand，支持undo/redo
         cmd = AdjustLineCommand(
             canvas=self.canvas,
             layer=layer,
-            vertex_layer=self.vertex_layer,  # 有顶点显示图层就更新，没有也没关系
+            vertex_layer=self.vertex_layer,
             feature_id=fid1,
             before_geometry=before_geom,
             after_geometry=after_geom
@@ -1119,11 +1050,6 @@ class VectorEditors:
     # 格式刷
     # ------------------------------------------------------
     def on_format_line_clicked(self):
-        """
-        点击“格式刷”按钮：
-        - 检查画布上是否存在线图层
-        - 进入“选择样式来源要素”阶段
-        """
         # 检查画布上是否至少有一个线图层
         line_layers = [
             lyr for lyr in self.canvas.layers()
@@ -1164,11 +1090,6 @@ class VectorEditors:
         self.canvas.setMapTool(self.format_select_tool)
 
     def _on_format_feature_selected(self, layer: QgsVectorLayer, fid: int):
-        """
-        格式刷选择工具回调：
-        - stage = 'source' 时：选择样式来源要素
-        - stage = 'target' 时：选择应用样式的要素所在图层 + 要素
-        """
         if self.format_stage == "source":
             self._handle_format_source_selected(layer, fid)
         elif self.format_stage == "target":
@@ -1262,11 +1183,11 @@ class VectorEditors:
             return
 
         if clicked is btn_reselect:
-            # 重选目标：保持 target 阶段，等待下一次点击
+            # 重选：保持target阶段，等待下一次点击
             return
 
         if clicked is btn_ok:
-            # -------- 分两种情况：同图层 / 不同图层 --------
+            # 分两种情况：同图层/不同图层
             if layer == src_layer:
                 # 同一图层：采用“属性格式刷”，把源要素的属性刷到目标要素上
                 # 确保图层处于编辑状态
@@ -1284,7 +1205,7 @@ class VectorEditors:
 
                 fields = layer.fields()
 
-                # 简单策略：拷贝所有字段，排除常见 ID 字段
+                # 简单策略：拷贝所有字段
                 for i, fld in enumerate(fields):
                     name = fld.name().lower()
                     if name in ("id", "fid", "pk", "primary_key"):
@@ -1309,7 +1230,7 @@ class VectorEditors:
                 )
 
             else:
-                # 不同图层：采用“图层样式格式刷”——将源图层的 renderer 应用到目标图层
+                # 不同图层：采用“图层样式格式刷”——将源图层的renderer应用到目标图层
                 cmd = FormatLayerStyleCommand(
                     canvas=self.canvas,
                     source_layer=src_layer,
@@ -1341,9 +1262,6 @@ class VectorEditors:
     # ------------------------------------------------------
     # 选择区 #
     def on_select_polygon_clicked(self):
-        """
-        步骤 1：选择要分割的区（面要素）。
-        """
         # 清空之前的状态
         self.polygon_split_layer = None
         self.polygon_split_feature_ids = []
@@ -1370,9 +1288,6 @@ class VectorEditors:
         self.canvas.setMapTool(self.polygon_select_tool)
 
     def _on_polygon_selected(self, layer: QgsVectorLayer, fid: int):
-        """
-        PolygonSelectTool 回调：记录选中的面图层 + 要素 ID。
-        """
         # 结束选择工具
         if self.polygon_select_tool is not None:
             if self.canvas.mapTool() is self.polygon_select_tool:
@@ -1401,9 +1316,6 @@ class VectorEditors:
 
     # 绘制分割线 #
     def on_draw_split_line_clicked(self):
-        """
-        步骤 2：开始绘制分割线（折线）。
-        """
         if not self.polygon_split_layer or not self.polygon_split_feature_ids:
             QMessageBox.warning(
                 self.iface.mainWindow(),
@@ -1433,9 +1345,6 @@ class VectorEditors:
 
     # 分割线绘制完成 #
     def on_finish_split_line_clicked(self):
-        """
-        步骤 2 结束：从绘线工具中取出折线点串，但保留 RubberBand 显示。
-        """
         if self.polygon_split_line_tool is None:
             QMessageBox.warning(
                 self.iface.mainWindow(),
@@ -1456,7 +1365,7 @@ class VectorEditors:
         # 存下分割线点串，后续分割时使用
         self.polygon_split_line_points = pts
 
-        # 退出绘线模式，但不销毁工具，也不清除 RubberBand
+        # 退出绘线模式，但不销毁工具，也不清除RubberBand
         if self.canvas.mapTool() is self.polygon_split_line_tool:
             self.canvas.unsetMapTool(self.polygon_split_line_tool)
         # 注意：这里不要 self.polygon_split_line_tool = None
@@ -1471,9 +1380,6 @@ class VectorEditors:
     # 分割区
     # ------------------------------------------------------
     def on_split_polygon_clicked(self):
-        """
-        步骤 3：执行分割区操作（命令模式，支持 undo/redo）。
-        """
         layer = self.polygon_split_layer
         fids = self.polygon_split_feature_ids
         split_points = self.polygon_split_line_points
@@ -1532,7 +1438,7 @@ class VectorEditors:
         if reply != QMessageBox.Yes:
             return
 
-        # 命令模式：压入 SplitPolygonCommand
+        # 命令模式：压入SplitPolygonCommand
         cmd = SplitPolygonCommand(
             canvas=self.canvas,
             layer=layer,
@@ -1542,9 +1448,9 @@ class VectorEditors:
         )
         self.undo_stack.push(cmd)
 
-        # ---- 分割完成后，清除分割线显示和内部缓存 ----
+        # 分割完成后，清除分割线显示和内部缓存
         if self.polygon_split_line_tool is not None:
-            # 清空 RubberBand 和内部点
+            # 清空RubberBand和内部点
             self.polygon_split_line_tool.reset()
 
         self.polygon_split_line_points = None
@@ -1560,10 +1466,6 @@ class VectorEditors:
     # 区中挖洞
     # ------------------------------------------------------
     def on_draw_hole_polygon_clicked(self):
-        """
-        步骤 2：开始绘制“挖洞多边形”。
-        需在已经“选择区”之后使用。
-        """
         layer = self.polygon_split_layer
         fids = self.polygon_split_feature_ids
 
@@ -1632,10 +1534,6 @@ class VectorEditors:
         self.canvas.setMapTool(self.polygon_hole_tool)
 
     def on_finish_hole_polygon_clicked(self):
-        """
-        步骤 2 结束：从绘制工具中获取多边形顶点，退出绘制模式，
-        但保留 RubberBand 显示，方便用户确认后再执行“区中挖洞”。
-        """
         if self.polygon_hole_tool is None:
             QMessageBox.warning(
                 self.iface.mainWindow(),
@@ -1656,10 +1554,9 @@ class VectorEditors:
         # 记录多边形顶点，供后续“区中挖洞”使用
         self.polygon_hole_points = pts
 
-        # 退出绘制工具，但不清除 RubberBand，这样洞的轮廓仍然可见
+        # 退出绘制工具，但不清除RubberBand，这样洞的轮廓仍然可见
         if self.canvas.mapTool() is self.polygon_hole_tool:
             self.canvas.unsetMapTool(self.polygon_hole_tool)
-        # 不置 None，这样之后可以 reset() 清除
 
         QMessageBox.information(
             self.iface.mainWindow(),
@@ -1668,15 +1565,6 @@ class VectorEditors:
         )
 
     def on_dig_hole_clicked(self):
-        """
-        步骤 3：执行“区中挖洞”操作（命令模式，支持 undo/redo）。
-
-        逻辑：
-          - 从 polygon_split_layer / polygon_split_feature_ids 中取当前选中的面要素（只取第一个）
-          - 从 polygon_hole_points 构造洞多边形几何
-          - 使用 difference() 计算挖洞后的几何
-          - 压入 DigPolygonCommand，支持撤销/重做
-        """
         layer = self.polygon_split_layer
         fids = self.polygon_split_feature_ids
         pts = self.polygon_hole_points
@@ -1751,7 +1639,7 @@ class VectorEditors:
                 )
                 return
 
-        # 命令模式：压入 DigPolygonCommand
+        # 命令模式：压入DigPolygonCommand
         cmd = DigPolygonCommand(
             canvas=self.canvas,
             layer=layer,
@@ -1762,7 +1650,7 @@ class VectorEditors:
         )
         self.undo_stack.push(cmd)
 
-        # 挖洞完成后，可以清空洞多边形的 RubberBand
+        # 挖洞完成后，清空洞多边形的RubberBand
         if self.polygon_hole_tool is not None:
             self.polygon_hole_tool.reset()
 
@@ -1779,10 +1667,6 @@ class VectorEditors:
     # 编辑完成
     # ------------------------------------------------------
     def _clear_vertex_layer(self):
-        """
-        清除用于显示线顶点的内存点图层（self.vertex_layer），
-        并从画布图层列表中移除它。
-        """
         if self.vertex_layer is None:
             return
 
@@ -1797,9 +1681,6 @@ class VectorEditors:
         self.vertex_layer = None
 
     def _clear_selected_vertex_marker(self):
-        """
-        清除选中顶点相关的高亮（黄色/绿色 RubberBand、拖动中的红点）。
-        """
         # 顶点选择工具的黄色/绿色高亮
         if self.vertex_select_tool is not None:
             try:
@@ -1807,36 +1688,28 @@ class VectorEditors:
             except Exception as e:
                 print("[VectorEditors] vertex_select_tool.clearHighlight 出错:", e)
 
-        # 移动顶点工具里的红色 RubberBand（如果还在）
         if self.move_vertex_tool is not None:
             try:
-                self.move_vertex_tool.deactivate()  # 里头会调用 _clear_move_rubberband()
+                self.move_vertex_tool.deactivate()
             except Exception as e:
                 print("[VectorEditors] move_vertex_tool.deactivate 出错:", e)
 
     def on_finish_edit_clicked(self):
-        """
-        “编辑完成”按钮：
-        - 清除各种临时显示（顶点图层、选中点、分割线等）
-        - 对当前画布上所有处于编辑状态的矢量图层执行 commitChanges()
-        - 清空插件内部的 undo 栈
-        """
-        # ---- 1. 清理临时图层 / 标记 / 分割线（这里保持你原来的逻辑） ----
+        # 清理临时图层/标记/分割线
         try:
-            # 示例：如果你之前有这些函数，就保留
             if hasattr(self, "_clear_vertex_layer"):
                 self._clear_vertex_layer()
 
             if hasattr(self, "_clear_selected_vertex_marker"):
                 self._clear_selected_vertex_marker()
 
-            # 如果有分割线工具，清掉 RubberBand
+            # 如果有分割线工具，清掉RubberBand
             if getattr(self, "polygon_split_line_tool", None) is not None:
                 self.polygon_split_line_tool.reset()
         except Exception as e:
             print("[VectorEditors] 清理编辑缓存时发生异常:", e)
 
-        # ---- 2. 对所有正在编辑的矢量图层执行 commitChanges() ----
+        # 对所有正在编辑的矢量图层执行commitChanges()
         failed_layers = []
         committed_layers = []
 
@@ -1853,15 +1726,13 @@ class VectorEditors:
                 else:
                     committed_layers.append(lyr.name())
 
-            # 不管刚才有没有处于编辑状态，这里都 reload 一次，
-            # 确保属性表 / 图层缓存从数据源重新拉取
             lyr.reload()
 
-        # ---- 3. 清空插件内部的 undo 栈 ----
+        # 清空插件内部的undo栈
         if hasattr(self, "undo_stack"):
             self.undo_stack.clear()
 
-        # ---- 4. 给个提示信息 ----
+        # 给个提示信息
         if failed_layers:
             QMessageBox.warning(
                 self.iface.mainWindow(),
@@ -1870,7 +1741,6 @@ class VectorEditors:
                 + "\n".join(failed_layers)
             )
         else:
-            # 全部成功或根本没有处于编辑状态的图层
             QMessageBox.information(
                 self.iface.mainWindow(),
                 "编辑完成",
@@ -1879,6 +1749,7 @@ class VectorEditors:
 
         # 最后刷新一下地图
         self.canvas.refresh()
+
 
     # ------------------------------------------------------
     # undo / redo 按钮
